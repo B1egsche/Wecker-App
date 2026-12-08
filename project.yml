@@ -1,0 +1,49 @@
+# Bauplan für das Xcode-Projekt.
+# GitHub erzeugt daraus mit XcodeGen das .xcodeproj – du brauchst dafür keinen Mac.
+name: Aufstehen
+
+options:
+  bundleIdPrefix: de.jarvisvault
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+
+targets:
+  Aufstehen:
+    type: application
+    platform: iOS
+    sources:
+      - path: Aufstehen
+    settings:
+      base:
+        PRODUCT_NAME: Aufstehen
+        PRODUCT_BUNDLE_IDENTIFIER: de.jarvisvault.aufstehen
+        INFOPLIST_FILE: Support/Info.plist
+        GENERATE_INFOPLIST_FILE: "NO"
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SUPPORTS_MACCATALYST: "NO"
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: "NO"
+        ENABLE_PREVIEWS: "NO"
+        # Unsigniert bauen – Sideloadly signiert später mit deiner Apple-ID.
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGN_IDENTITY: ""
+        DEVELOPMENT_TEAM: ""
+
+schemes:
+  Aufstehen:
+    build:
+      targets:
+        Aufstehen: all
+    run:
+      config: Debug
+    archive:
+      config: Release

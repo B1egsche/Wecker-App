@@ -1,0 +1,89 @@
+# Baut bei jedem Hochladen (Push) eine unsignierte IPA-Datei auf einem Mac von GitHub.
+# Die fertige Datei liegt danach unter "Actions" → letzter Lauf → "Artifacts".
+name: IPA bauen
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 40
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+
+    steps:
+      - name: Code holen
+        uses: actions/checkout@v5
+
+      - name: Xcode-Version anzeigen
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks | grep -i iphoneos || true
+
+      - name: XcodeGen installieren
+        run: brew install xcodegen
+
+      - name: Xcode-Projekt erzeugen
+        run: xcodegen generate
+
+      - name: App bauen (ohne Signatur)
+        run: |
+          set -o pipefail
+          build_app() {
+            xcodebuild \
+              -project Aufstehen.xcodeproj \
+              -scheme Aufstehen \
+              -configuration Release \
+              -sdk iphoneos \
+              -destination 'generic/platform=iOS' \
+              -derivedDataPath build \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGN_IDENTITY="" \
+              build 2>&1 | tee build.log
+          }
+          if ! build_app; then
+            # Manchmal fehlt auf dem GitHub-Mac die iOS-Plattform – dann nachladen und erneut bauen.
+            if grep -qE "is not installed|No simulator runtime" build.log; then
+              echo "iOS-Plattform fehlt – wird nachgeladen …"
+              xcodebuild -downloadPlatform iOS
+              build_app
+            else
+              exit 1
+            fi
+          fi
+
+      - name: IPA verpacken
+        run: |
+          APP="build/Build/Products/Release-iphoneos/Aufstehen.app"
+          test -d "$APP"
+          rm -rf Payload Aufstehen.ipa
+          mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry Aufstehen.ipa Payload
+          ls -lh Aufstehen.ipa
+
+      - name: IPA bereitstellen
+        uses: actions/upload-artifact@v6
+        with:
+          name: Aufstehen-ipa
+          path: Aufstehen.ipa
+          retention-days: 30
+
+      - name: Fehler kurz anzeigen (nur wenn etwas schiefging)
+        if: failure()
+        run: |
+          echo "=== Fehlermeldungen ==="
+          grep -E "error:|fatal error" build.log | head -n 60 || echo "Keine Zeile mit 'error:' gefunden – siehe vollständiges Protokoll."
+
+      - name: Vollständiges Protokoll bereitstellen (nur bei Fehler)
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
